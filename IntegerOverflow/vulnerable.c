@@ -1,4 +1,5 @@
 // vulnerable.c
+// Heap overflow
 
 #include <stdio.h>
 #include <string.h>
