@@ -1,57 +1,61 @@
 // vulnerable.c
-// Heap overflow
+// Integer overflow
 
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 
-void vulnerable_function(char *packet_data, size_t packet_len)
+void vulnerable_function(unsigned char *pkt, unsigned int pkt_len)
 {
     char stack_buffer[256];
+    if (pkt_len < 8)
+    {
+        printf("[-] Packet too short.\n");
+        return;
+    }
 
-    printf("[*] Reading %zu bytes into stack buffer (size 256)...\n", packet_len);
+    unsigned int a = *(unsigned int *)(pkt);
+    unsigned int b = *(unsigned int *)(pkt + 4);
+    unsigned char *payload = pkt + 8;
+    unsigned int payload_avail = pkt_len - 8;
 
-    memcpy(stack_buffer, packet_data, packet_len); 
-    
-    printf("[+] memcpy completed successfully.\n");
+    unsigned int copy_len = a + b;
+
+    if (copy_len > sizeof(stack_buffer))
+    {
+        printf("[-] Too large for stack buffer!\n");
+        return;
+    }
+
+    printf("[*] copy_len (wrapped) = %u, copying %u bytes...\n", copy_len, payload_avail);
+    memcpy(stack_buffer, payload, payload_avail);
 }
 
-int main(int argc, char *argv[])
+int main()
 {
     FILE *f = fopen("exploit.txt", "rb");
     if (!f)
     {
-        perror("[-] Failed to open exploit.txt");
+        // read nothing
         return 1;
     }
 
     fseek(f, 0, SEEK_END);
-    long file_size = ftell(f);
+    long sz = ftell(f);
     rewind(f);
 
-    if (file_size <= 0) {
-        printf("[-] exploit.txt is empty.\n");
-        fclose(f);
-        return 1;
-    }
-
-    char *malicious_data = (char *)malloc(file_size);
-    if (!malicious_data)
+    if (sz <= 0)
     {
         fclose(f);
-        printf("[-] Memory allocation failed\n");
         return 1;
     }
 
-    size_t read_bytes = fread(malicious_data, 1, file_size, f);
+    unsigned char *buf = (unsigned char *)malloc((size_t)sz);
+    fread(buf, 1, (size_t)sz, f);
     fclose(f);
 
-    printf("[*] Loaded %ld bytes from exploit.txt.\n", read_bytes);
-
-    vulnerable_function(malicious_data, read_bytes);
-
-    free(malicious_data);
-    printf("[*] Program finished.\n");
-
+    vulnerable_function(buf, (unsigned int)sz);
+    free(buf);
+    
     return 0;
 }
