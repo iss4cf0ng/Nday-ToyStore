@@ -1,4 +1,4 @@
-// vulnerable.c
+// vuln_wrap.c
 // Integer overflow
 
 #include <stdio.h>
